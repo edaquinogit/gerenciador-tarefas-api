@@ -30,11 +30,13 @@ class TaskService:
                 409: "Nome de usuário já cadastrado.",
                 422: "Dados inválidos. Confira os campos informados.",
             }
-            if (path.startswith("/ordens") or "senha" in path) and response.status_code in {
-                400,
-                403,
-                409,
-            }:
+            detalhe_operacional = (
+                path.startswith("/ordens") or "senha" in path
+            ) and response.status_code in {400, 403, 409}
+            detalhe_estoque = path.startswith(("/estoque/", "/admin/produtos")) and (
+                response.status_code in {403, 404, 409, 422}
+            )
+            if detalhe_operacional or detalhe_estoque:
                 try:
                     detail = response.json().get("detail")
                     if isinstance(detail, str):
@@ -95,6 +97,37 @@ class TaskService:
 
     def setores(self, token: str):
         return self._request("GET", "/setores", token)
+
+    def produtos(self, token):
+        return self._request("GET", "/admin/produtos", token)
+
+    def criar_produto(self, data, token):
+        return self._request("POST", "/admin/produtos", token, json=data)
+
+    def atualizar_produto(self, produto_id, data, token):
+        return self._request("PUT", f"/admin/produtos/{produto_id}", token, json=data)
+
+    def saldos_estoque(self, token):
+        produtos = []
+        cursor = 0
+        while True:
+            pagina = self._request(
+                "GET", "/estoque/produtos", token, params={"depois_de": cursor, "limite": 100}
+            )
+            produtos.extend(pagina)
+            if len(pagina) < 100:
+                return produtos
+            cursor = pagina[-1]["id"]
+
+    def extrato_estoque(self, produto_id, token, **params):
+        return self._request(
+            "GET", f"/estoque/produtos/{produto_id}/movimentacoes", token, params=params
+        )
+
+    def movimentar_estoque(self, produto_id, data, token):
+        return self._request(
+            "POST", f"/estoque/produtos/{produto_id}/movimentacoes", token, json=data
+        )
 
     def funcionarios(self, token: str):
         return self._request("GET", "/admin/funcionarios", token)
