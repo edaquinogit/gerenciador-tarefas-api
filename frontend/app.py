@@ -8,8 +8,10 @@ from frontend.session import logout, persist_state, recover_session, sync_sessio
 from frontend.views.admin import render_admin
 from frontend.views.avisos import render_avisos
 from frontend.views.conta import render_conta
+from frontend.views.estoque import render_estoque
 from frontend.views.ordens import abrir_detalhes, render_ordens
 from frontend.views.painel import render_painel
+from frontend.views.produtos import render_produtos
 from frontend.views.visual import aplicar_estilo
 
 load_dotenv()
@@ -73,6 +75,7 @@ def main():
         st.stop()
 
     st.set_page_config(layout="wide")
+    acesso_estoque = user["perfil"] == "ADMIN" or user["setor"] == "COLETA_EMBALAGEM"
     if user["perfil"] == "ADMIN":
         if st.button("Painel de produção", key="abrir_painel", type="primary"):
             st.session_state["pagina_principal"] = "Painel de produção"
@@ -95,7 +98,9 @@ def main():
             options.insert(0, "Ordens de produção")
         if user["perfil"] == "ADMIN":
             options.insert(0, "Funcionários e setores")
-            options.append("Painel de produção")
+            options.extend(["Painel de produção", "Produtos"])
+        if acesso_estoque:
+            options.append("Estoque")
         if st.session_state.get("pagina_principal") not in options:
             st.session_state["pagina_principal"] = options[0]
         page = st.radio("Menu", options, key="pagina_principal")
@@ -118,6 +123,10 @@ def main():
         render_ordens(service, token, user, report_error)
     elif page == "Funcionários e setores":
         render_admin(service, token, report_error)
+    elif page == "Produtos" and user["perfil"] == "ADMIN":
+        render_produtos(service, token, report_error)
+    elif page == "Estoque" and acesso_estoque:
+        render_estoque(service, token, user, report_error)
     elif page == "Minha conta":
         render_conta(service, token, user, report_error)
     if user["perfil"] == "FUNCIONARIO" and not user["setor"]:

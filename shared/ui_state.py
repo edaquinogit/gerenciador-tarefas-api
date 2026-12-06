@@ -11,6 +11,8 @@ ENUMS = {
         "Minha conta",
         "Funcionários e setores",
         "Painel de produção",
+        "Produtos",
+        "Estoque",
     ],
     "ordens_etapa": ["TODAS", "PENDENTE", "CORTANDO", "COSTURANDO", "PRONTO"],
     "painel_etapa": ["TODAS", "PENDENTE", "CORTANDO", "COSTURANDO", "PRONTO"],

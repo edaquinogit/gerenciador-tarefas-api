@@ -3,7 +3,17 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.api import auth, notificacoes, ordens, painel, sessoes, tarefas, usuarios
+from backend.api import (
+    auth,
+    estoque,
+    notificacoes,
+    ordens,
+    painel,
+    produtos,
+    sessoes,
+    tarefas,
+    usuarios,
+)
 from backend.core.config import Settings, get_settings
 from backend.database.connection import build_engine
 
@@ -37,6 +47,8 @@ def create_app(settings: Settings | None = None, engine=None) -> FastAPI:
     app.include_router(ordens.router)
     app.include_router(notificacoes.router)
     app.include_router(painel.router)
+    app.include_router(produtos.router)
+    app.include_router(estoque.router)
 
     @app.get("/health", tags=["Sistema"])
     def health():
