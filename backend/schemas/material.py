@@ -95,6 +95,7 @@ class MovimentoCreate(Entrada):
 
 class MovimentoRead(BaseModel):
     id: int
+    solicitacao_id: int | None = None
     posicao_id: int
     tipo: Tipo
     variacao: Decimal

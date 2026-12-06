@@ -23,10 +23,21 @@ def buscar_produto(session: Session, produto_id: int) -> Produto:
 
 
 def movimentar(
-    session: Session, produto_id: int, dados: MovimentacaoCreate, usuario: Usuario
+    session: Session,
+    produto_id: int,
+    dados: MovimentacaoCreate,
+    usuario: Usuario,
+    *,
+    ordem_id: int | None = None,
+    destino: str | None = None,
+    referencia_pedido: str | None = None,
 ) -> MovimentacaoEstoque:
     permitir(usuario, dados.tipo)
-    valores = dados.model_dump(mode="json")
+    valores = dados.model_dump(mode="json") | {
+        "ordem_id": ordem_id,
+        "destino": destino,
+        "referencia_pedido": referencia_pedido,
+    }
     usuario_id = usuario.id
     usuario_nome = usuario.username
 
@@ -52,6 +63,8 @@ def movimentar(
         original = session.get(MovimentacaoEstoque, dados.corrige_movimentacao_id)
         if original is None or original.produto_id != produto_id:
             raise HTTPException(404, "Movimentação original não encontrada neste produto.")
+        if original.ordem_id != ordem_id:
+            raise HTTPException(409, "Estorne o lançamento na ordem de produção de origem.")
         if variacao != -original.variacao:
             raise HTTPException(422, "A correção deve inverter a quantidade do movimento original.")
 

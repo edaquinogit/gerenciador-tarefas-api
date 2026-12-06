@@ -18,8 +18,8 @@ def comando(versao, **changes):
     return {"request_id": str(uuid4()), "versao": versao, **changes}
 
 
-def nova(client, headers):
-    response = client.post("/ordens", headers=headers, json=payload())
+def nova(client, headers, **changes):
+    response = client.post("/ordens", headers=headers, json=payload(**changes))
     assert response.status_code == 201, response.text
     return response.json()
 

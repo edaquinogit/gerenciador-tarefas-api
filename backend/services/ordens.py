@@ -8,6 +8,7 @@ from backend.models.ordem import EventoOrdem, Ordem, now_utc
 from backend.schemas.ordem import ComandoOrdem, OrdemCreate
 from backend.services.classificador_produtos import classificar_produto
 from backend.services.notificacoes import gerar_produto_pronto
+from backend.services.visibilidade_ordens import ordens_visiveis
 
 SETORES = {"SOLICITACAO", "PRODUCAO", "COLETA_EMBALAGEM"}
 PROXIMA = {"PENDENTE": "CORTANDO", "CORTANDO": "COSTURANDO", "COSTURANDO": "PRONTO"}
@@ -20,8 +21,9 @@ def permitir(user: Usuario, setor: str | None = None):
         raise HTTPException(403, "Seu setor não tem permissão para esta operação")
 
 
-def buscar(session: Session, ident: int) -> Ordem:
-    ordem = session.get(Ordem, ident)
+def buscar(session: Session, ident: int, user: Usuario) -> Ordem:
+    permitir(user)
+    ordem = session.exec(select(Ordem).where(Ordem.id == ident, ordens_visiveis(user))).first()
     if ordem is None:
         raise HTTPException(404, "Ordem não encontrada")
     return ordem
@@ -29,6 +31,8 @@ def buscar(session: Session, ident: int) -> Ordem:
 
 def criar(session: Session, data: OrdemCreate, user: Usuario) -> Ordem:
     permitir(user, "SOLICITACAO")
+    if data.destinatario_id is not None and user.perfil != "ADMIN":
+        raise HTTPException(403, "Somente o administrador pode destinar ordens individuais.")
     values = data.model_dump(exclude={"request_id"})
     request_id = str(data.request_id)
     categoria = classificar_produto(data.produto, data.especificacao, data.observacao)
@@ -44,6 +48,15 @@ def criar(session: Session, data: OrdemCreate, user: Usuario) -> Ordem:
 
     if ordem := existente():
         return ordem
+    if data.destinatario_id is not None:
+        destinatario = session.get(Usuario, data.destinatario_id)
+        if (
+            destinatario is None
+            or destinatario.perfil != "FUNCIONARIO"
+            or not destinatario.is_active
+            or destinatario.setor not in SETORES
+        ):
+            raise HTTPException(422, "Selecione um funcionário ativo com setor definido.")
     ordem = Ordem(**values, request_id=request_id, solicitante_id=user.id, categoria=categoria)
     try:
         session.add(ordem)
@@ -69,8 +82,12 @@ def criar(session: Session, data: OrdemCreate, user: Usuario) -> Ordem:
     return ordem
 
 
-def consulta_filtrada(status, situacao, categoria=None):
-    query = select(Ordem)
+def consulta_filtrada(user, status, situacao, categoria, visibilidade):
+    query = select(Ordem).where(ordens_visiveis(user))
+    if visibilidade == "globais":
+        query = query.where(Ordem.destinatario_id.is_(None))
+    elif visibilidade == "individuais":
+        query = query.where(Ordem.destinatario_id.is_not(None))
     if categoria:
         query = query.where(Ordem.categoria == categoria)
     if status:
@@ -84,9 +101,9 @@ def consulta_filtrada(status, situacao, categoria=None):
     return query
 
 
-def listar(session, user, status, situacao, offset, limit, categoria=None):
+def listar(session, user, status, situacao, offset, limit, categoria=None, visibilidade="todas"):
     permitir(user)
-    query = consulta_filtrada(status, situacao, categoria)
+    query = consulta_filtrada(user, status, situacao, categoria, visibilidade)
     query = (
         query.order_by((Ordem.prioridade == "URGENTE").desc(), Ordem.prazo, Ordem.id)
         .offset(offset)
@@ -95,9 +112,9 @@ def listar(session, user, status, situacao, offset, limit, categoria=None):
     return list(session.exec(query).all())
 
 
-def contar(session, user, status, situacao, categoria=None):
+def contar(session, user, status, situacao, categoria=None, visibilidade="todas"):
     permitir(user)
-    query = consulta_filtrada(status, situacao, categoria)
+    query = consulta_filtrada(user, status, situacao, categoria, visibilidade)
     return session.exec(select(func.count()).select_from(query.subquery())).one()
 
 
@@ -117,6 +134,7 @@ def executar(
     elif acao == "CANCELAMENTO":
         if user.perfil != "ADMIN":
             raise HTTPException(403, "Somente o administrador pode cancelar ordens")
+    ordem = buscar(session, ident, user)
     request_id = str(data.request_id)
 
     def repetido():
@@ -134,11 +152,10 @@ def executar(
             or (destino and evento.status_novo != destino)
         ):
             raise HTTPException(409, "Identificador de envio já utilizado em outra operação")
-        return buscar(session, ident)
+        return buscar(session, ident, user)
 
-    if ordem := repetido():
-        return ordem
-    ordem = buscar(session, ident)
+    if repetida := repetido():
+        return repetida
     if ordem.versao != data.versao:
         raise HTTPException(
             409, "Ordem alterada por outra pessoa. Atualize a lista e tente novamente."
@@ -199,6 +216,9 @@ def executar(
 
 def apresentar(session: Session, ordem: Ordem) -> dict:
     result = ordem.model_dump()
+    result["destinatario_nome"] = (
+        session.get(Usuario, ordem.destinatario_id).username if ordem.destinatario_id else None
+    )
     result["solicitante_nome"] = session.get(Usuario, ordem.solicitante_id).username
     result["responsavel_nome"] = (
         session.get(Usuario, ordem.responsavel_id).username if ordem.responsavel_id else None

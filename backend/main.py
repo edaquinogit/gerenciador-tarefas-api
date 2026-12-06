@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.api import (
     auth,
     estoque,
+    estoque_ordem,
     materiais,
     notificacoes,
     ordens,
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None, engine=None) -> FastAPI:
     app.include_router(produtividade.router)
     app.include_router(estoque.router)
     app.include_router(materiais.router)
+    app.include_router(estoque_ordem.router)
 
     @app.get("/health", tags=["Sistema"])
     def health():

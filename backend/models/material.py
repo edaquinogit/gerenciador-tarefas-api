@@ -40,6 +40,9 @@ class MovimentoMaterial(SQLModel, table=True):
     __tablename__ = "movimentos_material"
 
     id: int | None = Field(default=None, primary_key=True)
+    solicitacao_id: int | None = Field(
+        default=None, foreign_key="solicitacoes_material.id", index=True
+    )
     posicao_id: int = Field(foreign_key="posicoes_material.id", index=True)
     usuario_id: int = Field(foreign_key="usuario.id")
     usuario_nome: str = Field(max_length=64)

@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 CategoriaOrdem = Literal["ROUPA_DE_CAMA", "BANHO", "COZINHA", "CORTINA", "ALMOFADA", "OUTROS"]
 
+VisibilidadeOrdem = Literal["todas", "globais", "individuais"]
+
 StatusOrdem = Literal["PENDENTE", "CORTANDO", "COSTURANDO", "PRONTO"]
 
 
@@ -19,6 +21,7 @@ class OrdemCreate(BaseModel):
     prioridade: Literal["NORMAL", "URGENTE"] = "NORMAL"
     prazo: datetime
     observacao: str = Field(default="", max_length=1000)
+    destinatario_id: int | None = Field(default=None, gt=0, strict=True)
 
     @field_validator("prazo")
     @classmethod
@@ -56,6 +59,8 @@ class OrdemRead(BaseModel):
     status: StatusOrdem
     solicitante_id: int
     solicitante_nome: str
+    destinatario_id: int | None = None
+    destinatario_nome: str | None = None
     responsavel_nome: str | None
     coletado_nome: str | None
     responsavel_id: int | None

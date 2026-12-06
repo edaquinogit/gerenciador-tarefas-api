@@ -21,6 +21,7 @@ class Ordem(SQLModel, table=True):
     categoria: str = Field(default="OUTROS", index=True)
     status: str = Field(default="PENDENTE", index=True)
     solicitante_id: int = Field(foreign_key="usuario.id")
+    destinatario_id: int | None = Field(default=None, foreign_key="usuario.id", index=True)
     responsavel_id: int | None = Field(default=None, foreign_key="usuario.id")
     criado_em: datetime = Field(default_factory=now_utc)
     atualizado_em: datetime = Field(default_factory=now_utc)

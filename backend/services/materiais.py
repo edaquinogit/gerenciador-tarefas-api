@@ -101,7 +101,12 @@ def calcular_variacao(
 
 
 def movimentar(
-    session: Session, material_id: int, dados: MovimentoCreate, usuario: Usuario
+    session: Session,
+    material_id: int,
+    dados: MovimentoCreate,
+    usuario: Usuario,
+    *,
+    solicitacao_id: int | None = None,
 ) -> MovimentoRead:
     pdf = carregar_pdf(dados.pdf_base64)
     quantidade = int((dados.quantidade or 0) * ESCALA)
@@ -134,12 +139,20 @@ def movimentar(
         select(MovimentoMaterial).where(MovimentoMaterial.request_id == request_id)
     ).first()
     if existente:
-        if existente.assinatura != assinatura or existente.usuario_id != usuario.id:
+        if (
+            existente.assinatura != assinatura
+            or existente.usuario_id != usuario.id
+            or existente.solicitacao_id != solicitacao_id
+        ):
             raise HTTPException(409, "Identificador de envio já utilizado com outros dados.")
         return ler_movimento(existente, pdf is not None)
 
     if unidade == "un" and quantidade % ESCALA:
         raise HTTPException(422, "Para materiais em unidades, informe um número inteiro.")
+    if dados.referencia_id is not None:
+        original = session.get(MovimentoMaterial, dados.referencia_id)
+        if original is not None and original.solicitacao_id != solicitacao_id:
+            raise HTTPException(409, "Movimente a referência na solicitação de material de origem.")
     variacao = calcular_variacao(session, posicao, dados, quantidade)
     novo_saldo = posicao.saldo + variacao
     if novo_saldo < 0:
@@ -151,6 +164,7 @@ def movimentar(
     posicao.iniciado = True
     movimento = MovimentoMaterial(
         posicao_id=posicao.id,
+        solicitacao_id=solicitacao_id,
         usuario_id=usuario.id,
         usuario_nome=usuario.username,
         request_id=request_id,

@@ -26,12 +26,11 @@ def render_avisos(service, token, report_error, *, user):
         )
         return
     sinais = {"ordens": 0, "apontamentos": 0}
-    if user["perfil"] == "ADMIN" or user["setor"] == "PRODUCAO":
-        try:
-            sinais = service.sinais_producao(token)
-        except APIError:
-            # Os avisos privados continuam disponíveis se a consulta de sinais falhar.
-            pass
+    try:
+        sinais = service.sinais_producao(token)
+    except APIError:
+        # Os avisos privados continuam disponíveis se a consulta de sinais falhar.
+        pass
     aviso_id = resumo["itens"][0]["id"] if resumo["itens"] else 0
     _som(ids=[aviso_id, sinais["ordens"], sinais["apontamentos"]], key=f"som_{user['id']}")
     st.caption(f"Avisos não lidos: {resumo['nao_lidas']}")

@@ -30,6 +30,7 @@ def test_fresh_database_and_no_schema_drift(tmp_path):
         "posicoes_material",
         "movimentos_material",
         "anexos_material",
+        "solicitacoes_material",
         "usuario",
         "tarefa",
         "ordem",
@@ -182,6 +183,7 @@ def test_v5_preserves_all_data_and_legacy_login(tmp_path):
                 assert after.pop("telefone") is None
             elif table == "ordem":
                 assert after.pop("categoria") == "OUTROS"
+                assert after.pop("destinatario_id") is None
             assert after == before[table]
         assert not conn.exec_driver_sql("PRAGMA foreign_key_check").all()
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
@@ -254,9 +256,10 @@ def test_v6_preserves_orders_history_and_notifications(tmp_path):
             after = dict(conn.execute(text(f"SELECT * FROM {table}")).mappings().one())
             if table == "ordem":
                 assert after.pop("categoria") == "OUTROS"
+                assert after.pop("destinatario_id") is None
             assert after == before[table]
         assert not conn.exec_driver_sql("PRAGMA foreign_key_check").all()
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0012"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014"
     engine.dispose()
     assert run("-m", "alembic", "check", url=url).returncode == 0
     assert run("-m", "alembic", "downgrade", "0005", url=url).returncode != 0
@@ -294,3 +297,31 @@ def test_v8_backfills_missing_requester_notice_preserves_read_and_legacy_data(tm
     with engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM notificacao")).scalar() == 2
     engine.dispose()
+
+
+def test_upgrade_do_pacote_de_ordens_individuais_preserva_destinatario(tmp_path):
+    url = f"sqlite:///{tmp_path / 'ordens-individuais.db'}"
+    seed_v4(url)
+    inscricao = run("-m", "alembic", "upgrade", "0011", url=url)
+    assert inscricao.returncode == 0, inscricao.stderr
+    engine = build_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "ALTER TABLE ordem ADD COLUMN destinatario_id INTEGER REFERENCES usuario (id)"
+            )
+            conn.exec_driver_sql("CREATE INDEX ix_ordem_destinatario_id ON ordem (destinatario_id)")
+            conn.exec_driver_sql("UPDATE ordem SET destinatario_id = 1 WHERE id = 1")
+            conn.exec_driver_sql("UPDATE alembic_version SET version_num = '0012'")
+        result = run("-m", "alembic", "upgrade", "head", url=url)
+        assert result.returncode == 0, result.stderr
+        with engine.connect() as conn:
+            assert (
+                conn.exec_driver_sql("SELECT destinatario_id FROM ordem WHERE id = 1").scalar() == 1
+            )
+            assert conn.exec_driver_sql("SELECT COUNT(*) FROM solicitacoes_material").scalar() == 0
+            assert not conn.exec_driver_sql("PRAGMA foreign_key_check").all()
+        check = run("-m", "alembic", "check", url=url)
+        assert check.returncode == 0, check.stdout + check.stderr
+    finally:
+        engine.dispose()

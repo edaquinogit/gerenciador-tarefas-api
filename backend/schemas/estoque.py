@@ -33,6 +33,9 @@ class MovimentacaoCreate(BaseModel):
 class MovimentacaoRead(BaseModel):
     id: int
     produto_id: int
+    ordem_id: int | None = None
+    destino: str | None = None
+    referencia_pedido: str | None = None
     usuario_id: int
     usuario_nome: str
     request_id: UUID

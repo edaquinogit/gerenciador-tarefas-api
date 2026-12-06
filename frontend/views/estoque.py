@@ -136,6 +136,9 @@ def render_extrato(service, token, produto_id, chave, report_error):
                 "Responsável": movimento["usuario_nome"],
                 "Motivo": movimento["motivo"],
                 "Estorno de": movimento["corrige_movimentacao_id"],
+                "Ordem": movimento.get("ordem_id"),
+                "Destino": movimento.get("destino"),
+                "Pedido": movimento.get("referencia_pedido"),
             }
         )
     st.dataframe(linhas, hide_index=True)

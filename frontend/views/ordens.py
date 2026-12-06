@@ -11,6 +11,7 @@ from backend.services.classificador_produtos import (
 )
 from frontend.services.task_service import APIError
 from frontend.session import persist_state
+from frontend.views.estoque_ordem import render_estoque_ordem
 from frontend.views.filtros import render_filtros
 from frontend.views.paginacao import carregar_pagina, render_paginacao
 
@@ -56,6 +57,12 @@ def fechar_detalhes():
     st.session_state["ordem_detalhe"] = 0
 
 
+def publico_ordem(ordem, admin):
+    if ordem.get("destinatario_id") is None:
+        return "Global"
+    return f"Individual · {ordem['destinatario_nome']}" if admin else "Destinada a você"
+
+
 def render_ordem(service, token, user, report_error, ordem, admin, setor):
     ident = ordem["id"]
     urgente = ordem["prioridade"] == "URGENTE"
@@ -90,7 +97,7 @@ def render_ordem(service, token, user, report_error, ordem, admin, setor):
             st.markdown(":green[**Pronto para coleta**]")
         else:
             st.markdown(f"**{situacao}**")
-        st.caption(f"Prazo: {horario(ordem['prazo'])}")
+        st.caption(f"{publico_ordem(ordem, admin)} · Prazo: {horario(ordem['prazo'])}")
         if atrasada:
             st.markdown(":orange[**Prazo vencido**]")
 
@@ -111,6 +118,7 @@ def abrir_detalhes(service, token, report_error, ident):
     st.subheader(f"#{ident} — {ordem['produto']}")
     st.markdown(":red[**URGENTE**]" if ordem["prioridade"] == "URGENTE" else ":blue[**NORMAL**]")
     st.caption(f"{ordem['quantidade']} {ordem['unidade']} · Prazo: {horario(ordem['prazo'])}")
+    st.caption(publico_ordem(ordem, admin))
     st.text(ordem["especificacao"])
     if ordem["observacao"]:
         st.text(ordem["observacao"])
@@ -166,6 +174,8 @@ def abrir_detalhes(service, token, report_error, ident):
                             st.rerun()
                         except APIError as error:
                             report_error(error)
+    if st.checkbox("Materiais, conferência e expedição", key=f"estoque_ordem_{ident}"):
+        render_estoque_ordem(service, token, user, ordem, report_error)
     if st.checkbox("Mostrar histórico", key=f"historico_{ident}"):
         try:
             eventos = service.historico_ordem(ident, token)
@@ -207,10 +217,41 @@ def render_ordens(service, token, user, report_error):
         for key in ("op_produto", "op_especificacao", "op_observacao"):
             st.session_state[key] = ""
         st.session_state["op_quantidade"] = 1
+        st.session_state["op_destinatario"] = 0
     if admin or setor == "SOLICITACAO":
+        destinatarios = {0: "Global · visível para a equipe"}
+        if admin:
+            try:
+                funcionarios = service.funcionarios(token)
+            except APIError as error:
+                report_error(error)
+                render_fila(service, token, user, report_error)
+                return
+            destinatarios.update(
+                {
+                    funcionario["id"]: funcionario["username"]
+                    for funcionario in funcionarios
+                    if funcionario["is_active"]
+                    and funcionario["setor"] in {"SOLICITACAO", "PRODUCAO", "COLETA_EMBALAGEM"}
+                }
+            )
         with st.expander("Nova ordem"):
             with st.container(border=True):
                 st.caption("Rascunho salvo ao confirmar cada campo (Enter ou sair do campo).")
+                destinatario = 0
+                if admin:
+                    anterior = st.session_state.get("op_destinatario", 0)
+                    opcoes = dict(destinatarios)
+                    opcoes.setdefault(anterior, "Destinatário indisponível")
+                    destinatario = st.selectbox(
+                        "Destinatário da ordem",
+                        list(opcoes),
+                        format_func=opcoes.get,
+                        key="op_destinatario",
+                        help="Uma ordem individual fica visível ao destinatário e à administração.",
+                    )
+                    if destinatario not in destinatarios:
+                        st.warning("Selecione um funcionário ativo ou a opção global.")
                 produto = st.text_input("Produto", max_chars=150, key="op_produto")
                 especificacao = st.text_input(
                     "Especificação (medida, cor ou tecido)", max_chars=500, key="op_especificacao"
@@ -243,7 +284,11 @@ def render_ordens(service, token, user, report_error):
                     "Horário da Bahia. Cada ordem representa um lote completo. "
                     "A categoria é definida automaticamente."
                 )
-                if st.button("Enviar para produção", type="primary"):
+                if st.button(
+                    "Enviar para produção",
+                    type="primary",
+                    disabled=destinatario not in destinatarios,
+                ):
                     if (
                         not produto.strip()
                         or not especificacao.strip()
@@ -263,6 +308,7 @@ def render_ordens(service, token, user, report_error):
                             "prioridade": prioridade,
                             "prazo": datetime.combine(dia, hora, tzinfo=FUSO).isoformat(),
                             "observacao": observacao.strip(),
+                            "destinatario_id": destinatario or None,
                         }
                         try:
                             persist_state(service, required=True)
@@ -294,12 +340,12 @@ def _render_fila(service, token, user, report_error):
     setor = user["setor"]
     st.caption("Fila compartilhada · atualização automática a cada 10 segundos com a tela ativa.")
     st.button("Atualizar fila")
-    status, situacao, categoria_filtro = render_filtros(
+    status, situacao, categoria_filtro, visibilidade = render_filtros(
         "ordens",
         "ordens_pagina",
         etapa_inicial="PRONTO" if setor == "COLETA_EMBALAGEM" else "TODAS",
     )
-    params = {"situacao": situacao}
+    params = {"situacao": situacao, "visibilidade": visibilidade}
     if categoria_filtro != "TODAS":
         params["categoria"] = categoria_filtro
     if status != "TODAS":

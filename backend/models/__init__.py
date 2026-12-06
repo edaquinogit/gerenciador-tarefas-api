@@ -6,6 +6,7 @@ from backend.models.notificacao import Notificacao
 from backend.models.ordem import EventoOrdem, Ordem
 from backend.models.produto import Produto
 from backend.models.sessao import Sessao
+from backend.models.solicitacao_material import SolicitacaoMaterial
 from backend.models.tarefa import Tarefa
 from backend.models.usuario import Usuario
 
@@ -24,4 +25,5 @@ __all__ = [
     "PosicaoMaterial",
     "MovimentoMaterial",
     "NotaMaterial",
+    "SolicitacaoMaterial",
 ]

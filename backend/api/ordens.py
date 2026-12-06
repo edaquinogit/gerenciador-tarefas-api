@@ -17,6 +17,7 @@ from backend.schemas.ordem import (
     OrdemRead,
     PaginaOrdens,
     StatusOrdem,
+    VisibilidadeOrdem,
 )
 from backend.services import ordens
 
@@ -36,6 +37,7 @@ def criar(
 def listar(
     status: StatusOrdem | None = None,
     categoria: CategoriaOrdem | None = None,
+    visibilidade: VisibilidadeOrdem = "todas",
     situacao: Literal["ativas", "coletadas", "canceladas", "todas"] = "ativas",
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
@@ -44,7 +46,9 @@ def listar(
 ):
     return [
         ordens.apresentar(session, item)
-        for item in ordens.listar(session, user, status, situacao, offset, limit, categoria)
+        for item in ordens.listar(
+            session, user, status, situacao, offset, limit, categoria, visibilidade
+        )
     ]
 
 
@@ -52,18 +56,21 @@ def listar(
 def pagina(
     status: StatusOrdem | None = None,
     categoria: CategoriaOrdem | None = None,
+    visibilidade: VisibilidadeOrdem = "todas",
     situacao: Literal["ativas", "coletadas", "canceladas", "todas"] = "ativas",
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     session: Session = Depends(get_session),
     user: Usuario = Depends(get_current_user),
 ):
-    total = ordens.contar(session, user, status, situacao, categoria)
+    total = ordens.contar(session, user, status, situacao, categoria, visibilidade)
     return {
         "total": total,
         "itens": [
             ordens.apresentar(session, item)
-            for item in ordens.listar(session, user, status, situacao, offset, limit, categoria)
+            for item in ordens.listar(
+                session, user, status, situacao, offset, limit, categoria, visibilidade
+            )
         ],
     }
 
@@ -72,16 +79,14 @@ def pagina(
 def detalhe(
     ident: int, session: Session = Depends(get_session), user: Usuario = Depends(get_current_user)
 ):
-    ordens.permitir(user)
-    return ordens.apresentar(session, ordens.buscar(session, ident))
+    return ordens.apresentar(session, ordens.buscar(session, ident, user))
 
 
 @router.get("/{ident}/historico", response_model=list[EventoRead])
 def historico(
     ident: int, session: Session = Depends(get_session), user: Usuario = Depends(get_current_user)
 ):
-    ordens.permitir(user)
-    ordens.buscar(session, ident)
+    ordens.buscar(session, ident, user)
     return session.exec(
         select(EventoOrdem).where(EventoOrdem.ordem_id == ident).order_by(EventoOrdem.versao)
     ).all()

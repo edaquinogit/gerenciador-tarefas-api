@@ -23,6 +23,7 @@ def limpar_filtros(prefix, page, etapa, situacao):
             f"{prefix}_etapa": etapa,
             f"{prefix}_situacao": situacao,
             f"{prefix}_categoria": "TODAS",
+            f"{prefix}_visibilidade": "todas",
             page: 1,
         }
     )
@@ -60,6 +61,14 @@ def render_filtros(prefix, page, etapa_inicial="TODAS", situacao_inicial="ativas
                 on_change=mudar_filtro,
                 args=(prefix, page),
             )
+            visibilidade = st.selectbox(
+                "Visibilidade",
+                ["todas", "globais", "individuais"],
+                format_func=str.title,
+                key=f"{prefix}_visibilidade",
+                on_change=mudar_filtro,
+                args=(prefix, page),
+            )
         st.caption(
             f"{situacao.title()} · {rotulo_categoria(categoria) if categoria != 'TODAS' else 'Todas as categorias'}"
         )
@@ -69,4 +78,4 @@ def render_filtros(prefix, page, etapa_inicial="TODAS", situacao_inicial="ativas
             on_click=limpar_filtros,
             args=(prefix, page, etapa_inicial, situacao_inicial),
         )
-    return etapa or "TODAS", situacao, categoria
+    return etapa or "TODAS", situacao, categoria, visibilidade

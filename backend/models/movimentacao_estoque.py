@@ -14,6 +14,9 @@ class MovimentacaoEstoque(SQLModel, table=True):
     )
 
     id: int | None = Field(default=None, primary_key=True)
+    ordem_id: int | None = Field(default=None, foreign_key="ordem.id", index=True)
+    destino: str | None = Field(default=None, max_length=120)
+    referencia_pedido: str | None = Field(default=None, max_length=120)
     produto_id: int = Field(foreign_key="produtos.id", index=True)
     usuario_id: int = Field(foreign_key="usuario.id")
     usuario_nome: str = Field(max_length=64)

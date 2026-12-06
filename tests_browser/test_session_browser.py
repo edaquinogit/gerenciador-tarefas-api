@@ -609,3 +609,132 @@ def test_mobile_cookie_recovery_and_layout(live_app, engine_name):
             raise
         finally:
             browser.close()
+
+
+def test_estoque_da_ordem_do_corte_a_expedicao(live_app):
+    from datetime import datetime, timedelta, timezone
+    from uuid import uuid4
+
+    login = requests.post(
+        f"{API}/token", data={"username": "ensaio", "password": live_app}, timeout=5
+    )
+    login.raise_for_status()
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    def registrar(caminho, dados, metodo="POST"):
+        resposta = requests.request(
+            metodo, f"{API}{caminho}", headers=headers, json=dados, timeout=5
+        )
+        assert resposta.ok, resposta.text
+        return resposta.json()
+
+    ordem = registrar(
+        "/ordens",
+        {
+            "request_id": str(uuid4()),
+            "produto": "Cobre-leito · ensaio do estoque",
+            "especificacao": "Lote de conferência",
+            "quantidade": 100,
+            "prazo": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+        },
+    )
+    rota = f"/ordens/{ordem['id']}"
+    for status in ("CORTANDO", "COSTURANDO"):
+        ordem = registrar(
+            f"{rota}/etapa",
+            {
+                "request_id": str(uuid4()),
+                "versao": ordem["versao"],
+                "status": status,
+            },
+            "PATCH",
+        )
+    material = registrar(
+        "/estoque/materiais",
+        {
+            "codigo": "TEC-BROWSER",
+            "descricao": "Voil do ensaio",
+            "categoria": "TECIDO",
+            "unidade": "m",
+            "tipo_tecido": "Voil",
+            "cor": "Branco",
+            "largura_mm": 2800,
+        },
+    )
+    estoque = f"/estoque/materiais/{material['id']}"
+    rolo = registrar(
+        f"{estoque}/posicoes", {"codigo": "R-BROWSER", "tipo": "ROLO", "localizacao": "Corte"}
+    )
+    registrar(
+        f"{estoque}/movimentacoes",
+        {
+            "request_id": str(uuid4()),
+            "posicao_id": rolo["id"],
+            "tipo": "SALDO_INICIAL",
+            "quantidade": "50",
+            "motivo": "Contagem de ensaio",
+        },
+    )
+    registrar(
+        "/admin/produtos",
+        {
+            "codigo": "CL-BROWSER",
+            "descricao": "Cobre-leito ensaio",
+            "categoria": "Cama",
+            "unidade": "pecas",
+        },
+    )
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=shutil.which("google-chrome"))
+        page = browser.new_page(
+            viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+        )
+        try:
+            page.goto(BASE)
+            page.get_by_label("Usuário", exact=True).fill("ensaio")
+            page.get_by_label("Senha", exact=True).fill(live_app)
+            page.get_by_role("button", name="Entrar", exact=True).click()
+            page.get_by_role("button", name="Painel de produção", exact=True).click()
+            page.get_by_role(
+                "button", name=f"#{ordem['id']} — {ordem['produto']}", exact=True
+            ).click()
+            dialog = page.get_by_role("dialog")
+            dialog.get_by_text("Materiais, conferência e expedição", exact=True).click()
+            dialog.get_by_label("Quantidade solicitada", exact=True).fill("18,25")
+            dialog.get_by_label("Motivo da solicitação", exact=True).fill("Corte da ordem")
+            dialog.get_by_role("button", name="Solicitar material", exact=True).click()
+            dialog.get_by_label("Quantidade movimentada (m)", exact=True).fill("18,25")
+            dialog.get_by_label("Motivo da movimentação de material", exact=True).fill(
+                "Tecido entregue"
+            )
+            dialog.get_by_role("button", name="Entregar ao corte", exact=True).click()
+
+            dialog.get_by_label("Quantidade de peças ou kits", exact=True).fill("60")
+            dialog.get_by_label("Motivo da movimentação de produto acabado", exact=True).fill(
+                "Primeira conferência"
+            )
+            dialog.get_by_role("button", name="Conferir peças prontas", exact=True).click()
+            expect(dialog.get_by_text("60 de 100 peças", exact=True)).to_be_visible()
+            dialog.get_by_label("Quantidade de peças ou kits", exact=True).fill("40")
+            dialog.get_by_label("Motivo da movimentação de produto acabado", exact=True).fill(
+                "Conferência final"
+            )
+            dialog.get_by_role("button", name="Conferir peças prontas", exact=True).click()
+            expect(dialog.get_by_text("100 de 100 peças", exact=True)).to_be_visible()
+
+            dialog.get_by_label("Quantidade de peças ou kits", exact=True).fill("100")
+            dialog.get_by_label("Destino da expedição", exact=True).fill("Loja")
+            dialog.get_by_label("Motivo da movimentação de produto acabado", exact=True).fill(
+                "Entrega confirmada"
+            )
+            dialog.get_by_role("button", name="Expedir", exact=True).click()
+            expedidos = dialog.get_by_test_id("stMetric").filter(has_text="Expedidos")
+            expect(expedidos.get_by_text("100 peças", exact=True)).to_be_visible()
+            acabados = requests.get(f"{API}{rota}/acabados", headers=headers, timeout=5).json()
+            materiais = requests.get(f"{API}{rota}/materiais", headers=headers, timeout=5).json()
+            assert acabados["confirmada"] == acabados["expedida"] == 100
+            assert materiais[0]["consumo"] == "18.25"
+            assert acabados["movimentos"][-1]["destino"] == "Loja"
+        finally:
+            browser.close()

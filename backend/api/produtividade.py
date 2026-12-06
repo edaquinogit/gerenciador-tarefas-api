@@ -11,7 +11,8 @@ from sqlmodel import Session, select
 
 from backend.core.security import get_current_user
 from backend.database.connection import get_session
-from backend.models import Apontamento, EventoOrdem, Usuario
+from backend.models import Apontamento, EventoOrdem, Ordem, Usuario
+from backend.services.visibilidade_ordens import ordens_visiveis
 
 router = APIRouter(prefix="/produtividade", tags=["Produtividade"])
 FUSO = ZoneInfo("America/Bahia")
@@ -93,8 +94,15 @@ def sinais(
     user: Usuario = Depends(get_current_user),
 ):
     eventos = apontamentos = 0
+    consulta = (
+        select(func.max(EventoOrdem.id))
+        .join(Ordem, Ordem.id == EventoOrdem.ordem_id)
+        .where(ordens_visiveis(user))
+    )
     if user.perfil == "ADMIN" or user.setor == "PRODUCAO":
-        eventos = session.exec(select(func.max(EventoOrdem.id))).one() or 0
+        eventos = session.exec(consulta).one() or 0
+    elif user.setor in {"SOLICITACAO", "COLETA_EMBALAGEM"}:
+        eventos = session.exec(consulta.where(Ordem.destinatario_id == user.id)).one() or 0
     if user.perfil == "ADMIN":
         apontamentos = (
             session.exec(

@@ -32,7 +32,7 @@ class TaskService:
             }
             detalhe_operacional = (
                 path.startswith("/ordens") or "senha" in path
-            ) and response.status_code in {400, 403, 409}
+            ) and response.status_code in {400, 403, 404, 409, 422}
             detalhe_estoque = path.startswith(("/estoque/", "/admin/produtos")) and (
                 response.status_code in {403, 404, 409, 422}
             )
@@ -157,6 +157,32 @@ class TaskService:
         return self._request(
             "GET", f"/estoque/materiais/{material_id}/movimentacoes/{movimento_id}/nota", token
         )
+
+    def catalogo_material_ordem(self, ordem_id, token):
+        return self._request("GET", f"/ordens/{ordem_id}/materiais/catalogo", token)
+
+    def materiais_ordem(self, ordem_id, token):
+        return self._request("GET", f"/ordens/{ordem_id}/materiais", token)
+
+    def extrato_material_ordem(self, ordem_id, token):
+        return self._request("GET", f"/ordens/{ordem_id}/materiais/movimentacoes", token)
+
+    def solicitar_material_ordem(self, ordem_id, dados, token):
+        return self._request("POST", f"/ordens/{ordem_id}/materiais", token, json=dados)
+
+    def movimentar_material_ordem(self, ordem_id, solicitacao_id, dados, token):
+        return self._request(
+            "POST",
+            f"/ordens/{ordem_id}/materiais/{solicitacao_id}/movimentacoes",
+            token,
+            json=dados,
+        )
+
+    def acabados_ordem(self, ordem_id, token):
+        return self._request("GET", f"/ordens/{ordem_id}/acabados", token)
+
+    def movimentar_acabado_ordem(self, ordem_id, dados, token):
+        return self._request("POST", f"/ordens/{ordem_id}/acabados", token, json=dados)
 
     def produtividade(self, dia, token):
         return self._request("GET", "/produtividade", token, params={"dia": dia.isoformat()})
