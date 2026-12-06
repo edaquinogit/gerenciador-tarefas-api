@@ -58,8 +58,6 @@
       seen = ids.slice();
     }
   });
-  new ResizeObserver(() => {
-    send("streamlit:setFrameHeight", {height: document.querySelector("main").offsetHeight + 4});
-  }).observe(document.querySelector("main"));
   send("streamlit:componentReady", {apiVersion: 1});
+  send("streamlit:setFrameHeight", {height: 80});
 })();
