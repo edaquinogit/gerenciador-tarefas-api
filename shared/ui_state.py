@@ -12,6 +12,7 @@ ENUMS = {
         "Funcionários e setores",
         "Painel de produção",
         "Produtos",
+        "Produtividade",
         "Estoque",
     ],
     "ordens_etapa": ["TODAS", "PENDENTE", "CORTANDO", "COSTURANDO", "PRONTO"],

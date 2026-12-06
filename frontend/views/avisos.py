@@ -1,13 +1,21 @@
+from pathlib import Path
+
 import streamlit as st
+from streamlit.components.v1 import declare_component
 
 from frontend.services.task_service import APIError
 from frontend.session import persist_state
 from frontend.views.ordens import horario, selecionar_ordem
 from frontend.views.paginacao import carregar_pagina, render_paginacao, reset_page
 
+_som = declare_component(
+    "avisos_sonoros",
+    path=str(Path(__file__).resolve().parents[1] / "components" / "avisos_sonoros"),
+)
+
 
 @st.fragment(run_every="10s")
-def render_avisos(service, token, report_error):
+def render_avisos(service, token, report_error, *, user):
     token = st.session_state.get("access_token", token)
     try:
         resumo = service.notificacoes(token, limit=1)
@@ -17,6 +25,15 @@ def render_avisos(service, token, report_error):
             "Avisos temporariamente indisponíveis. A consulta será repetida automaticamente."
         )
         return
+    sinais = {"ordens": 0, "apontamentos": 0}
+    if user["perfil"] == "ADMIN" or user["setor"] == "PRODUCAO":
+        try:
+            sinais = service.sinais_producao(token)
+        except APIError:
+            # Os avisos privados continuam disponíveis se a consulta de sinais falhar.
+            pass
+    aviso_id = resumo["itens"][0]["id"] if resumo["itens"] else 0
+    _som(ids=[aviso_id, sinais["ordens"], sinais["apontamentos"]], key=f"som_{user['id']}")
     st.caption(f"Avisos não lidos: {resumo['nao_lidas']}")
     destaque = st.empty()
     if resumo["nao_lidas"]:

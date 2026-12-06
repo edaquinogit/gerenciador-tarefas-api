@@ -11,6 +11,7 @@ from frontend.views.conta import render_conta
 from frontend.views.estoque import render_estoque
 from frontend.views.ordens import abrir_detalhes, render_ordens
 from frontend.views.painel import render_painel
+from frontend.views.produtividade import render_produtividade
 from frontend.views.produtos import render_produtos
 from frontend.views.visual import aplicar_estilo
 
@@ -80,6 +81,10 @@ def main():
         if st.button("Painel de produção", key="abrir_painel", type="primary"):
             st.session_state["pagina_principal"] = "Painel de produção"
 
+    acesso_produtividade = user["perfil"] == "ADMIN" or (
+        user["perfil"] == "FUNCIONARIO" and user["setor"] == "PRODUCAO"
+    )
+
     with st.sidebar:
         st.markdown("### Produção e tarefas")
         st.caption("Pedidos · Produção · Coleta")
@@ -99,6 +104,8 @@ def main():
         if user["perfil"] == "ADMIN":
             options.insert(0, "Funcionários e setores")
             options.extend(["Painel de produção", "Produtos"])
+        if acesso_produtividade:
+            options.append("Produtividade")
         if acesso_estoque:
             options.append("Estoque")
         if st.session_state.get("pagina_principal") not in options:
@@ -115,7 +122,7 @@ def main():
         )
     )
     if user["perfil"] == "ADMIN" or user["setor"] in nomes:
-        render_avisos(service, token, report_error)
+        render_avisos(service, token, report_error, user=user)
 
     if page == "Painel de produção" and user["perfil"] == "ADMIN":
         render_painel(service, token, user, report_error)
@@ -127,6 +134,8 @@ def main():
         render_produtos(service, token, report_error)
     elif page == "Estoque" and acesso_estoque:
         render_estoque(service, token, user, report_error)
+    elif page == "Produtividade" and acesso_produtividade:
+        render_produtividade(service, token, user, report_error)
     elif page == "Minha conta":
         render_conta(service, token, user, report_error)
     if user["perfil"] == "FUNCIONARIO" and not user["setor"]:
