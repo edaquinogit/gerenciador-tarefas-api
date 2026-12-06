@@ -9,6 +9,7 @@ from frontend.views.admin import render_admin
 from frontend.views.avisos import render_avisos
 from frontend.views.conta import render_conta
 from frontend.views.estoque import render_estoque
+from frontend.views.materiais import render_materiais
 from frontend.views.ordens import abrir_detalhes, render_ordens
 from frontend.views.painel import render_painel
 from frontend.views.produtividade import render_produtividade
@@ -133,7 +134,13 @@ def main():
     elif page == "Produtos" and user["perfil"] == "ADMIN":
         render_produtos(service, token, report_error)
     elif page == "Estoque" and acesso_estoque:
-        render_estoque(service, token, user, report_error)
+        secao = "Produtos acabados"
+        if user["perfil"] == "ADMIN":
+            secao = st.radio("Área do estoque", ["Produtos acabados", "Materiais"], horizontal=True)
+        if secao == "Materiais":
+            render_materiais(service, token, user, report_error)
+        else:
+            render_estoque(service, token, user, report_error)
     elif page == "Produtividade" and acesso_produtividade:
         render_produtividade(service, token, user, report_error)
     elif page == "Minha conta":

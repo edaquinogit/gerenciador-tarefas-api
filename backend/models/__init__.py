@@ -1,5 +1,6 @@
 from backend.models.apontamento import Apontamento
 from backend.models.autorizacao_senha import AutorizacaoSenha
+from backend.models.material import Material, MovimentoMaterial, NotaMaterial, PosicaoMaterial
 from backend.models.movimentacao_estoque import MovimentacaoEstoque
 from backend.models.notificacao import Notificacao
 from backend.models.ordem import EventoOrdem, Ordem
@@ -19,4 +20,8 @@ __all__ = [
     "Produto",
     "Apontamento",
     "MovimentacaoEstoque",
+    "Material",
+    "PosicaoMaterial",
+    "MovimentoMaterial",
+    "NotaMaterial",
 ]

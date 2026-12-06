@@ -129,6 +129,35 @@ class TaskService:
             "POST", f"/estoque/produtos/{produto_id}/movimentacoes", token, json=data
         )
 
+    def materiais(self, token):
+        return self._request("GET", "/estoque/materiais", token)
+
+    def criar_material(self, dados, token):
+        return self._request("POST", "/estoque/materiais", token, json=dados)
+
+    def posicoes_material(self, material_id, token):
+        return self._request("GET", f"/estoque/materiais/{material_id}/posicoes", token)
+
+    def criar_posicao_material(self, material_id, dados, token):
+        return self._request(
+            "POST", f"/estoque/materiais/{material_id}/posicoes", token, json=dados
+        )
+
+    def extrato_material(self, material_id, token, **params):
+        return self._request(
+            "GET", f"/estoque/materiais/{material_id}/movimentacoes", token, params=params
+        )
+
+    def movimentar_material(self, material_id, dados, token):
+        return self._request(
+            "POST", f"/estoque/materiais/{material_id}/movimentacoes", token, json=dados
+        )
+
+    def nota_material(self, material_id, movimento_id, token):
+        return self._request(
+            "GET", f"/estoque/materiais/{material_id}/movimentacoes/{movimento_id}/nota", token
+        )
+
     def produtividade(self, dia, token):
         return self._request("GET", "/produtividade", token, params={"dia": dia.isoformat()})
 
