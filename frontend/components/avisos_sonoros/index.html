@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; color: CanvasText; color-scheme: light dark }
+  main { display: flex; gap: .6rem 1rem; align-items: center; flex-wrap: wrap }
+  label { display: inline-flex; align-items: center; gap: .4rem }
+  input { width: 6rem }
+  button { padding: .3rem .55rem }
+</style>
+<main>
+  <button type="button" id="som" aria-pressed="false">Ativar som dos avisos</button>
+  <label>Volume <input id="volume" type="range" min="0" max="100" value="40"></label>
+  <span id="status" role="status"></span>
+</main>
+<script src="som.js"></script>
+</html>

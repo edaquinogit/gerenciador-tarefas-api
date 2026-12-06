@@ -1,3 +1,4 @@
+from backend.models.apontamento import Apontamento
 from backend.models.autorizacao_senha import AutorizacaoSenha
 from backend.models.movimentacao_estoque import MovimentacaoEstoque
 from backend.models.notificacao import Notificacao
@@ -16,5 +17,6 @@ __all__ = [
     "Sessao",
     "AutorizacaoSenha",
     "Produto",
+    "Apontamento",
     "MovimentacaoEstoque",
 ]

@@ -24,6 +24,7 @@ def test_fresh_database_and_no_schema_drift(tmp_path):
     engine = build_engine(url)
     assert set(inspect(engine).get_table_names()) == {
         "produtos",
+        "apontamentos_producao",
         "movimentacoes_estoque",
         "usuario",
         "tarefa",
@@ -251,7 +252,7 @@ def test_v6_preserves_orders_history_and_notifications(tmp_path):
                 assert after.pop("categoria") == "OUTROS"
             assert after == before[table]
         assert not conn.exec_driver_sql("PRAGMA foreign_key_check").all()
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0010"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0011"
     engine.dispose()
     assert run("-m", "alembic", "check", url=url).returncode == 0
     assert run("-m", "alembic", "downgrade", "0005", url=url).returncode != 0

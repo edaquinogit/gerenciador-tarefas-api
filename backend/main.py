@@ -9,6 +9,7 @@ from backend.api import (
     notificacoes,
     ordens,
     painel,
+    produtividade,
     produtos,
     sessoes,
     tarefas,
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None, engine=None) -> FastAPI:
     app.include_router(notificacoes.router)
     app.include_router(painel.router)
     app.include_router(produtos.router)
+    app.include_router(produtividade.router)
     app.include_router(estoque.router)
 
     @app.get("/health", tags=["Sistema"])

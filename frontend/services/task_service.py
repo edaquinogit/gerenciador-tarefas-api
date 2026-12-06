@@ -129,6 +129,15 @@ class TaskService:
             "POST", f"/estoque/produtos/{produto_id}/movimentacoes", token, json=data
         )
 
+    def produtividade(self, dia, token):
+        return self._request("GET", "/produtividade", token, params={"dia": dia.isoformat()})
+
+    def registrar_producao(self, dados, token):
+        return self._request("POST", "/produtividade", token, json=dados)
+
+    def sinais_producao(self, token):
+        return self._request("GET", "/produtividade/sinais", token)
+
     def funcionarios(self, token: str):
         return self._request("GET", "/admin/funcionarios", token)
 
